@@ -1,0 +1,22 @@
+@import "tailwindcss";
+/* --- RÈGLES POUR L'IMPRESSION (ACTES) --- */
+@media print {
+  /* On cache la barre de navigation du navigateur et les boutons */
+  body * {
+    visibility: hidden;
+  }
+  /* On n'affiche QUE la feuille A4 */
+  .print\:static, .print\:static * {
+    visibility: visible;
+  }
+  .print\:static {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  /* Format A4 et marges */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}
