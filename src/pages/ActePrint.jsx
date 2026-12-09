@@ -104,7 +104,7 @@ export default function ActePrint({ acte, onClose }) {
           ref={printRef}
           className="w-[21cm] h-[29.7cm] shadow-2xl print:shadow-none print:w-[21cm] print:h-[29.7cm] relative text-black font-serif bg-white overflow-hidden shrink-0"
         >
-          {/* IMAGE DE FOND */}
+          {/* 🛑 L'IMAGE DE FOND EST ICI (NE PAS TOUCHER) 🛑 */}
           <img 
             src="/acte_ok.jpeg" 
             alt="Fond Acte" 
@@ -112,7 +112,7 @@ export default function ActePrint({ acte, onClose }) {
             style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
           />
 
-          {/* CONTENU */}
+          {/* CONTENU (Z-INDEX 10 POUR PASSER AU-DESSUS DE L'IMAGE) */}
           <div className="w-full h-full p-[2cm] flex flex-col relative z-10">
             
             <div className="flex justify-between items-start w-full mb-2">
@@ -321,7 +321,7 @@ export default function ActePrint({ acte, onClose }) {
                     <div className="qr-print flex flex-col items-center border-2 border-black rounded p-1 bg-white shrink-0 shadow-sm">
                       <QRCodeImage value={verificationUrl} size={90} />
                     </div>
-                    {/* 🛠️ LE TEXTE EST MAINTENANT JUSTE EN DESSOUS DU QR CODE */}
+                    {/* Le texte juste en dessous du QR */}
                     <div className="text-center text-[10px] text-gray-800 italic mt-1 leading-tight">
                       <p>(*) Préciser le nom et qualité</p>
                       <p>(**) Officier les mentions inutiles</p>
