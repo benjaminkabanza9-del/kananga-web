@@ -24,9 +24,14 @@ export default function AgentDashboard() {
   const [showPrint, setShowPrint] = useState(false)
   const navigate = useNavigate()
 
+  // États pour la modification
   const [editingActe, setEditingActe] = useState(null)
   const [editForm, setEditForm] = useState({})
   const [savingEdit, setSavingEdit] = useState(false)
+  const [newDocument, setNewDocument] = useState(null) 
+  
+  // État pour la modale d'aperçu du certificat
+  const [viewingDocument, setViewingDocument] = useState(null)
 
   useEffect(() => {
     const storedUser = localStorage.getItem('kananga_user')
@@ -49,21 +54,19 @@ export default function AgentDashboard() {
     fetchCommune()
   }, [navigate])
 
-  // Charger les dossiers de la liste
-  useEffect(() => {
-    if (vueActive !== 'liste' || !user?.commune_id) return
+  const fetchDossiers = async () => {
+    if (!user?.commune_id) return
+    setLoading(true)
+    let query = supabase.from('actes').select('*').eq('commune_id', user.commune_id).eq('statut', filtre).order('created_at', { ascending: false })
+    const { data, error } = await query
+    if (!error) setDossiers(data || [])
+    setLoading(false)
+  }
 
-    async function fetchDossiers() {
-      setLoading(true)
-      let query = supabase.from('actes').select('*').eq('commune_id', user.commune_id).eq('statut', filtre).order('created_at', { ascending: false })
-      const { data, error } = await query
-      if (!error) setDossiers(data || [])
-      setLoading(false)
-    }
-    fetchDossiers()
+  useEffect(() => {
+    if (vueActive === 'liste') fetchDossiers()
   }, [user, filtre, vueActive])
 
-  // Stats
   useEffect(() => {
     if (vueActive !== 'stats' || !user?.commune_id) return
     async function fetchStats() {
@@ -83,7 +86,14 @@ export default function AgentDashboard() {
       }
       const { data, error } = await supabase.from('actes').select('statut').eq('commune_id', user.commune_id).gte('created_at', startDate.toISOString()).lte('created_at', endDate.toISOString())
       if (!error && data) {
-        setStats({ total: data.length, attente: data.filter(d => d.statut === 'en_attente').length, rejete: data.filter(d => d.statut === 'rejete').length, valide: data.filter(d => d.statut === 'valide').length, imprime: data.filter(d => d.statut === 'imprime').length })
+        setStats({ 
+          total: data.length, 
+          attente: data.filter(d => d.statut === 'en_attente').length, 
+          rejete: data.filter(d => d.statut === 'rejete').length, 
+          // ⚡ Un acte est considéré comme validé s'il est validé OU s'il a déjà été imprimé
+          valide: data.filter(d => d.statut === 'valide' || d.statut === 'imprime').length, 
+          imprime: data.filter(d => d.statut === 'imprime').length 
+        })
       }
       setLoadingStats(false)
     }
@@ -102,53 +112,99 @@ export default function AgentDashboard() {
     if (!searchTerm) return
     setLoading(true)
     const { data, error } = await supabase.from('actes').select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`).eq('numero_suivi', searchTerm.toUpperCase()).eq('commune_id', user.commune_id).single()
-    if (error || !data) setError("Aucun dossier trouvé.")
-    else { setRecherche(data); setVueActive('details') }
+    if (error || !data) setError("Aucun dossier trouvé avec ce numéro de suivi.")
+    else { setRecherche(data) }
     setLoading(false)
   }
 
-  // 🛠️ CETTE FONCTION CORRIGE LE BUG DU BOUTON "VOIR DÉTAILS"
   const handleVoirDetails = async (dossierId) => {
     setLoading(true)
-    // On va chercher les vraies infos complètes (avec communes et documents)
     const { data, error } = await supabase.from('actes').select(`
         *, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )
       `).eq('id', dossierId).single()
-    
-    if (data) {
-      setRecherche(data)
-      setVueActive('details')
-    }
+    if (data) { setRecherche(data); setVueActive('details') }
     setLoading(false)
   }
 
   const retourVersMenu = () => { setVueActive('menu'); setRecherche(null); setSearchTerm(''); setError(null) }
   const retourVersListe = () => { setVueActive('liste'); setRecherche(null); setSearchTerm(''); setError(null) }
 
+  // Impression : quand on ferme l'aperçu d'impression, le dossier passe à "imprimé"
   const handleClosePrint = async () => {
     setShowPrint(false)
     if (recherche && recherche.statut === 'valide') {
-      await supabase.from('actes').update({ statut: 'imprime' }).eq('id', recherche.id)
-      if (filtre === 'valide') {
-        const { data } = await supabase.from('actes').select('*').eq('commune_id', user.commune_id).eq('statut', 'valide').order('created_at', { ascending: false })
-        setDossiers(data || [])
+      const { error } = await supabase.from('actes').update({ statut: 'imprime' }).eq('id', recherche.id)
+      if (!error) {
+        setRecherche({ ...recherche, statut: 'imprime' })
+        if (vueActive === 'liste') fetchDossiers()
       }
     }
   }
 
-  const openEditModal = (acte) => { setEditingActe(acte); setEditForm({ ...acte }) }
+  const openEditModal = (acte) => { 
+    setEditingActe(acte); 
+    setEditForm({ ...acte });
+    setNewDocument(null);
+  }
 
   const handleSaveEdit = async () => {
     setSavingEdit(true)
-    await supabase.from('actes').update({
-      enfant_nom: editForm.enfant_nom, enfant_prenom: editForm.enfant_prenom, enfant_date_naissance: editForm.enfant_date_naissance,
-      enfant_lieu_naissance: editForm.enfant_lieu_naissance, enfant_sexe: editForm.enfant_sexe, pere_nom: editForm.pere_nom,
-      mere_nom: editForm.mere_nom, declarant_nom: editForm.declarant_nom, declarant_qualite: editForm.declarant_qualite,
-      statut: 'en_attente', motif_rejet: null
+    let updatedDocumentUrl = editForm.document_url
+
+    if (newDocument) {
+      const fileExt = newDocument.name.split('.').pop()
+      const fileName = `${Math.random()}_${Date.now()}.${fileExt}`
+      const filePath = `certificats/${fileName}`
+
+      const { error: uploadError } = await supabase.storage.from('documents').upload(filePath, newDocument)
+      if (uploadError) {
+        alert("Erreur d'upload de la photo : " + uploadError.message)
+        setSavingEdit(false)
+        return
+      }
+
+      const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(filePath)
+      updatedDocumentUrl = publicUrl
+    }
+
+    const { error } = await supabase.from('actes').update({
+      enfant_nom: editForm.enfant_nom, 
+      enfant_prenom: editForm.enfant_prenom, 
+      enfant_date_naissance: editForm.enfant_date_naissance,
+      enfant_lieu_naissance: editForm.enfant_lieu_naissance, 
+      enfant_sexe: editForm.enfant_sexe, 
+      pere_nom: editForm.pere_nom,
+      pere_lieu_naissance: editForm.pere_lieu_naissance,
+      pere_date_naissance: editForm.pere_date_naissance,
+      pere_nationalite: editForm.pere_nationalite,
+      pere_profession: editForm.pere_profession,
+      pere_residence: editForm.pere_residence,
+      mere_nom: editForm.mere_nom, 
+      mere_lieu_naissance: editForm.mere_lieu_naissance,
+      mere_date_naissance: editForm.mere_date_naissance,
+      mere_nationalite: editForm.mere_nationalite,
+      mere_profession: editForm.mere_profession,
+      mere_residence: editForm.mere_residence,
+      declarant_nom: editForm.declarant_nom, 
+      declarant_qualite: editForm.declarant_qualite,
+      declarant_lieu_naissance: editForm.declarant_lieu_naissance,
+      declarant_date_naissance: editForm.declarant_date_naissance,
+      declarant_profession: editForm.declarant_profession,
+      declarant_residence: editForm.declarant_residence,
+      lecture_langue: editForm.lecture_langue,
+      lecture_interprete: editForm.lecture_interprete,
+      document_url: updatedDocumentUrl,
+      statut: 'en_attente', 
+      motif_rejet: null
     }).eq('id', editingActe.id)
-    setEditingActe(null)
-    const { data } = await supabase.from('actes').select('*').eq('commune_id', user.commune_id).eq('statut', filtre)
-    setDossiers(data || [])
+
+    if (error) {
+      alert("Erreur lors de la modification : " + error.message)
+    } else {
+      setEditingActe(null)
+      setFiltre('en_attente') 
+      fetchDossiers() 
+    }
     setSavingEdit(false)
   }
 
@@ -226,25 +282,81 @@ export default function AgentDashboard() {
           </div>
         )}
 
-        {/* VUE RECHERCHE */}
+        {/* VUE RECHERCHE (AVEC RÉSULTATS INTÉGRÉS EN BAS) */}
         {vueActive === 'recherche' && (
-          <div className="mt-4 animate-fade-in">
-            <button onClick={retourVersMenu} className="text-blue-600 font-semibold mb-6 flex items-center gap-1 hover:underline">&larr; Retour en arrière</button>
+          <div className="mt-4 animate-fade-in space-y-6">
+            <button onClick={retourVersMenu} className="text-blue-600 font-semibold mb-2 flex items-center gap-1 hover:underline">&larr; Retour en arrière</button>
+            
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-              <h2 className="text-xl font-bold text-gray-800 mb-2">Rechercher un acte</h2>
+              <h2 className="text-xl font-bold text-gray-800 mb-4">Rechercher un acte</h2>
               <form onSubmit={handleSearch} className="flex gap-4">
                 <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="EX: LUK-4809" className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none uppercase font-mono" />
                 <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold transition disabled:opacity-50">{loading ? 'Recherche...' : 'Rechercher'}</button>
               </form>
               {error && <div className="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>}
             </div>
+
+            {/* AFFICHAGE DES RÉSULTATS DE LA RECHERCHE */}
+            {recherche && (
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-w-2xl mx-auto animate-fade-in">
+                <div className="bg-gray-50 p-6 border-b flex justify-between items-center">
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">Dossier trouvé</h2>
+                    <p className="text-gray-500 font-mono text-sm">{recherche.numero_suivi}</p>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                      recherche.statut === 'valide' ? 'bg-green-100 text-green-700' : 
+                      recherche.statut === 'en_attente' ? 'bg-yellow-100 text-yellow-700' : 
+                      recherche.statut === 'rejete' ? 'bg-red-100 text-red-700' :
+                      'bg-blue-100 text-blue-700'
+                    }`}>{recherche.statut.replace('_', ' ')}</span>
+                </div>
+                
+                <div className="p-6 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wider mb-2">Informations de l'enfant</h3>
+                    <p><span className="text-gray-500 text-sm">Nom complet :</span> <span className="font-semibold">{recherche.enfant_nom?.toUpperCase()} {recherche.enfant_prenom}</span></p>
+                    <p><span className="text-gray-500 text-sm">Né(e) le :</span> {new Date(recherche.enfant_date_naissance).toLocaleDateString('fr-FR')} à {recherche.enfant_lieu_naissance}</p>
+                    <p><span className="text-gray-500 text-sm">Sexe :</span> {recherche.enfant_sexe === 'M' ? 'Masculin' : 'Féminin'}</p>
+                  </div>
+                  <div className="border-t pt-4">
+                    <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wider mb-2">Parents</h3>
+                    <p><span className="text-gray-500 text-sm">Père :</span> {recherche.pere_nom || 'Non renseigné'}</p>
+                    <p><span className="text-gray-500 text-sm">Mère :</span> {recherche.mere_nom || 'Non renseignée'}</p>
+                  </div>
+                  <div className="border-t pt-4">
+                    <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wider mb-2">Document Justificatif</h3>
+                    {recherche.document_url ? (
+                      <button onClick={() => setViewingDocument(recherche.document_url)} className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-lg font-semibold hover:bg-blue-100 transition">👁️ Ouvrir le document (Certificat)</button>
+                    ) : (
+                      <p className="text-gray-500 text-sm italic">Aucun document joint.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-gray-50 p-4 border-t flex justify-end gap-3">
+                  {/* ACTIONS DYNAMIQUES SELON LE STATUT */}
+                  {recherche.statut === 'valide' && (
+                    <button onClick={() => setShowPrint(true)} className="px-6 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition shadow-sm flex items-center gap-2">
+                      🖨️ Imprimer l'acte
+                    </button>
+                  )}
+                  {recherche.statut === 'imprime' && (
+                    <button onClick={() => setShowPrint(true)} className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition shadow-sm flex items-center gap-2">
+                      📄 Faire un Duplicata
+                    </button>
+                  )}
+                  <button onClick={() => { setRecherche(null); setSearchTerm(''); }} className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 font-semibold hover:bg-gray-50">Effacer</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* 🛠️ VUE DÉTAILS CORRIGÉE */}
+        {/* VUE DÉTAILS (POUR VOIR LES INFOS COMPLÈTES SANS IMPRIMER) */}
         {vueActive === 'details' && recherche && (
           <div className="mt-4 animate-fade-in">
-            <button onClick={retourVersListe} className="text-blue-600 font-semibold mb-6 flex items-center gap-1 hover:underline">&larr; Retour à la liste</button>
+            <button onClick={() => { setVueActive('recherche'); setRecherche(null); }} className="text-blue-600 font-semibold mb-6 flex items-center gap-1 hover:underline">&larr; Retour à la recherche</button>
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-w-2xl mx-auto">
               <div className="bg-gray-50 p-6 border-b flex justify-between items-center">
                 <div>
@@ -274,15 +386,21 @@ export default function AgentDashboard() {
                 <div className="border-t pt-4">
                   <h3 className="text-sm font-bold text-blue-800 uppercase tracking-wider mb-2">Document Justificatif</h3>
                   {recherche.document_url ? (
-                    <a href={recherche.document_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-lg font-semibold hover:bg-blue-100 transition">👁️ Ouvrir le document (Certificat)</a>
+                    <button onClick={() => setViewingDocument(recherche.document_url)} className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-lg font-semibold hover:bg-blue-100 transition">👁️ Ouvrir le document (Certificat)</button>
                   ) : (
                     <p className="text-gray-500 text-sm italic">Aucun document joint.</p>
                   )}
                 </div>
               </div>
 
-              <div className="bg-gray-50 p-4 border-t flex justify-end">
-                <button onClick={retourVersListe} className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 font-semibold hover:bg-gray-50">Fermer</button>
+              <div className="bg-gray-50 p-4 border-t flex justify-end gap-3">
+                {recherche.statut === 'valide' && (
+                  <button onClick={() => setShowPrint(true)} className="px-6 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition shadow-sm">🖨️ Imprimer</button>
+                )}
+                {recherche.statut === 'imprime' && (
+                  <button onClick={() => setShowPrint(true)} className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition shadow-sm">📄 Duplicata</button>
+                )}
+                <button onClick={() => { setVueActive('recherche'); setRecherche(null); }} className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 font-semibold hover:bg-gray-50">Fermer</button>
               </div>
             </div>
           </div>
@@ -324,8 +442,7 @@ export default function AgentDashboard() {
                         <th className="p-4 font-semibold">N° Suivi</th>
                         <th className="p-4 font-semibold">Enfant</th>
                         <th className="p-4 font-semibold">Date</th>
-                        <th className="p-4 font-semibold">Document</th>
-                        <th className="p-4 font-semibold text-right">Action</th>
+                        {filtre !== 'en_attente' && <th className="p-4 font-semibold text-right">Action</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -334,28 +451,22 @@ export default function AgentDashboard() {
                           <td className="p-4 font-mono font-semibold text-gray-800">{dossier.numero_suivi}</td>
                           <td className="p-4 font-medium text-gray-700">{dossier.enfant_nom} {dossier.enfant_prenom}</td>
                           <td className="p-4 text-sm text-gray-500">{new Date(dossier.created_at).toLocaleDateString('fr-FR')}</td>
-                          <td className="p-4">
-                            {dossier.document_url ? (
-                              <a href={dossier.document_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center gap-1">👁️ Voir</a>
-                            ) : (<span className="text-gray-400 text-sm">-</span>)}
-                          </td>
-                          <td className="p-4 text-right">
-                            {dossier.statut === 'valide' ? (
-                              <button onClick={async () => {
-                                  const { data } = await supabase.from('actes').select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`).eq('id', dossier.id).single()
-                                  if (data) { setRecherche(data); setShowPrint(true) }
-                                }} className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">🖨️ Imprimer</button>
-                            ) : dossier.statut === 'imprime' ? (
-                              <button onClick={async () => {
-                                  const { data } = await supabase.from('actes').select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`).eq('id', dossier.id).single()
-                                  if (data) { setRecherche(data); setShowPrint(true) }
-                                }} className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold transition">Duplicata</button>
-                            ) : dossier.statut === 'rejete' ? (
-                              <button onClick={() => openEditModal(dossier)} className="bg-orange-100 text-orange-700 hover:bg-orange-200 px-4 py-2 rounded-lg text-sm font-semibold transition">✏️ Modifier</button>
-                            ) : (
-                              <button onClick={() => handleVoirDetails(dossier.id)} className="text-blue-600 hover:text-blue-800 text-sm font-semibold">Voir détails</button>
-                            )}
-                          </td>
+                          
+                          {filtre !== 'en_attente' && (
+                            <td className="p-4 text-right">
+                              {dossier.statut === 'rejete' && (
+                                <button onClick={() => openEditModal(dossier)} className="bg-orange-100 text-orange-700 hover:bg-orange-200 px-4 py-2 rounded-lg text-sm font-semibold transition">✏️ Modifier</button>
+                              )}
+
+                              {dossier.statut === 'valide' && (
+                                <button onClick={() => { setRecherche(dossier); setShowPrint(true) }} className="bg-green-100 text-green-700 hover:bg-green-200 px-4 py-2 rounded-lg text-sm font-semibold transition">🖨️ Imprimer</button>
+                              )}
+
+                              {dossier.statut === 'imprime' && (
+                                <button onClick={() => { setRecherche(dossier); setShowPrint(true) }} className="bg-blue-100 text-blue-700 hover:bg-blue-200 px-4 py-2 rounded-lg text-sm font-semibold transition">📄 Duplicata</button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -367,6 +478,206 @@ export default function AgentDashboard() {
         )}
 
       </main>
+
+      {/* MODALE D'APERÇU DU CERTIFICAT (PHOTO) */}
+      {viewingDocument && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setViewingDocument(null)}>
+          <div className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
+            <button 
+              onClick={() => setViewingDocument(null)} 
+              className="absolute -top-12 right-0 text-white hover:text-gray-300 font-bold text-lg flex items-center gap-2"
+            >
+              Fermer ✕
+            </button>
+            <img 
+              src={viewingDocument} 
+              alt="Document scanné" 
+              className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl bg-white" 
+            />
+          </div>
+        </div>
+      )}
+
+      {/* MODALE D'ÉDITION (REJETS) - COMPLÈTE AVEC PHOTO */}
+      {editingActe && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+            
+            <div className="p-4 border-b bg-orange-50 flex justify-between items-center rounded-t-xl shrink-0">
+              <h3 className="text-xl font-bold text-orange-800">Modifier le dossier rejeté</h3>
+              <button onClick={() => setEditingActe(null)} className="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+              <div className="bg-red-50 text-red-800 p-3 rounded-lg text-sm">
+                Motif du rejet : <strong>{editingActe.motif_rejet || 'Non spécifié'}</strong>
+              </div>
+              
+              <div>
+                <h4 className="text-sm font-bold text-blue-800 uppercase border-b pb-1 mb-3">1. Enfant</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nom</label>
+                    <input type="text" value={editForm.enfant_nom || ''} onChange={e => setEditForm({...editForm, enfant_nom: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Prénom</label>
+                    <input type="text" value={editForm.enfant_prenom || ''} onChange={e => setEditForm({...editForm, enfant_prenom: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Sexe</label>
+                    <select value={editForm.enfant_sexe || ''} onChange={e => setEditForm({...editForm, enfant_sexe: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                      <option value="M">Masculin</option>
+                      <option value="F">Féminin</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Date de naissance</label>
+                    <input type="date" value={editForm.enfant_date_naissance || ''} onChange={e => setEditForm({...editForm, enfant_date_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Lieu de naissance</label>
+                    <input type="text" value={editForm.enfant_lieu_naissance || ''} onChange={e => setEditForm({...editForm, enfant_lieu_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-blue-800 uppercase border-b pb-1 mb-3">2. Père</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nom complet du père</label>
+                    <input type="text" value={editForm.pere_nom || ''} onChange={e => setEditForm({...editForm, pere_nom: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Lieu de naissance</label>
+                    <input type="text" value={editForm.pere_lieu_naissance || ''} onChange={e => setEditForm({...editForm, pere_lieu_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Date de naissance</label>
+                    <input type="date" value={editForm.pere_date_naissance || ''} onChange={e => setEditForm({...editForm, pere_date_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nationalité</label>
+                    <input type="text" value={editForm.pere_nationalite || ''} onChange={e => setEditForm({...editForm, pere_nationalite: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Profession</label>
+                    <input type="text" value={editForm.pere_profession || ''} onChange={e => setEditForm({...editForm, pere_profession: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Résidence</label>
+                    <input type="text" value={editForm.pere_residence || ''} onChange={e => setEditForm({...editForm, pere_residence: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-blue-800 uppercase border-b pb-1 mb-3">3. Mère</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nom complet de la mère</label>
+                    <input type="text" value={editForm.mere_nom || ''} onChange={e => setEditForm({...editForm, mere_nom: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Lieu de naissance</label>
+                    <input type="text" value={editForm.mere_lieu_naissance || ''} onChange={e => setEditForm({...editForm, mere_lieu_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Date de naissance</label>
+                    <input type="date" value={editForm.mere_date_naissance || ''} onChange={e => setEditForm({...editForm, mere_date_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nationalité</label>
+                    <input type="text" value={editForm.mere_nationalite || ''} onChange={e => setEditForm({...editForm, mere_nationalite: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Profession</label>
+                    <input type="text" value={editForm.mere_profession || ''} onChange={e => setEditForm({...editForm, mere_profession: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Résidence</label>
+                    <input type="text" value={editForm.mere_residence || ''} onChange={e => setEditForm({...editForm, mere_residence: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-blue-800 uppercase border-b pb-1 mb-3">4. Déclarant</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Nom du déclarant</label>
+                    <input type="text" value={editForm.declarant_nom || ''} onChange={e => setEditForm({...editForm, declarant_nom: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Qualité (Père, Mère...)</label>
+                    <input type="text" value={editForm.declarant_qualite || ''} onChange={e => setEditForm({...editForm, declarant_qualite: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Lieu de naissance</label>
+                    <input type="text" value={editForm.declarant_lieu_naissance || ''} onChange={e => setEditForm({...editForm, declarant_lieu_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Date de naissance</label>
+                    <input type="date" value={editForm.declarant_date_naissance || ''} onChange={e => setEditForm({...editForm, declarant_date_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Profession</label>
+                    <input type="text" value={editForm.declarant_profession || ''} onChange={e => setEditForm({...editForm, declarant_profession: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Résidence</label>
+                    <input type="text" value={editForm.declarant_residence || ''} onChange={e => setEditForm({...editForm, declarant_residence: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold text-blue-800 uppercase border-b pb-1 mb-3">5. Lecture de l'acte</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Langue</label>
+                    <input type="text" value={editForm.lecture_langue || ''} onChange={e => setEditForm({...editForm, lecture_langue: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Interprète (si applicable)</label>
+                    <input type="text" value={editForm.lecture_interprete || ''} onChange={e => setEditForm({...editForm, lecture_interprete: e.target.value})} className="w-full px-3 py-2 border rounded-lg text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-bold text-orange-800 uppercase mb-3">6. Remplacer le document (si photo floue)</h4>
+                <div className="bg-orange-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-700 mb-2">Document actuel :</p>
+                  {editForm.document_url ? (
+                    <a href={editForm.document_url} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline text-sm mb-4 block">Voir la photo actuelle</a>
+                  ) : (
+                    <p className="text-gray-500 text-sm italic mb-4">Aucune photo</p>
+                  )}
+                  
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nouvelle photo (Certificat) :</label>
+                  <input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={(e) => setNewDocument(e.target.files[0])}
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {newDocument && <p className="text-xs text-green-600 mt-2 font-semibold">✅ Nouvelle photo prête à être envoyée</p>}
+                </div>
+              </div>
+
+            </div>
+
+            <div className="p-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl shrink-0">
+              <button onClick={() => setEditingActe(null)} className="px-4 py-2 text-gray-600 font-semibold hover:bg-gray-200 rounded-lg">Annuler</button>
+              <button onClick={handleSaveEdit} disabled={savingEdit} className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-bold disabled:opacity-50">
+                {savingEdit ? 'Enregistrement...' : 'Enregistrer et renvoyer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
