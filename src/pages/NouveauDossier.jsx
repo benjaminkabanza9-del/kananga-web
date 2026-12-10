@@ -12,7 +12,6 @@ export default function NouveauDossier() {
   const [success, setSuccess] = useState(null)
   const [copied, setCopied] = useState(false)
   
-  // 👇 J'AI RETIRÉ LES CHAMPS ADMINISTRATIFS (district, chefferie, bureau...)
   const [formData, setFormData] = useState({
     enfant_nom: '', enfant_prenom: '', enfant_sexe: 'M', enfant_date_naissance: '', enfant_lieu_naissance: '',
     pere_nom: '', pere_profession: '', pere_nationalite: 'Congolaise', 
@@ -201,18 +200,18 @@ export default function NouveauDossier() {
 
             {error && <div className="bg-red-100 text-red-700 p-4 rounded-lg mb-6 shadow-sm">{error}</div>}
 
-            <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg overflow-hidden">
+            <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg overflow-hidden" autoComplete="off">
               
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
                 <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-gray-200">
                   <div className="p-6 border-b border-gray-200">
                     <h2 className="text-lg font-bold text-blue-800 mb-4 flex items-center gap-2"><span className="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center">1</span> Informations de l'Enfant</h2>
                     <div className="grid grid-cols-2 gap-4">
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom *</label><input type="text" name="enfant_nom" value={formData.enfant_nom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" /></div>
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Prénom *</label><input type="text" name="enfant_prenom" value={formData.enfant_prenom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom complet *</label><input type="text" name="enfant_nom" autoComplete="off" value={formData.enfant_nom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: KABILA MUKENDI" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Prénom *</label><input type="text" name="enfant_prenom" autoComplete="off" value={formData.enfant_prenom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: Joseph" /></div>
                       <div><label className="block text-sm font-medium text-gray-700 mb-1">Sexe *</label><select name="enfant_sexe" value={formData.enfant_sexe} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none"><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
                       <div><label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance *</label><input type="date" name="enfant_date_naissance" value={formData.enfant_date_naissance} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" /></div>
-                      <div className="col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Lieu de naissance *</label><input type="text" name="enfant_lieu_naissance" value={formData.enfant_lieu_naissance} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Hôpital, Ville..." /></div>
+                      <div className="col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Lieu de naissance *</label><input type="text" name="enfant_lieu_naissance" autoComplete="off" value={formData.enfant_lieu_naissance} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Hôpital, Ville..." /></div>
                     </div>
                   </div>
 
@@ -220,12 +219,16 @@ export default function NouveauDossier() {
                     <h2 className="text-lg font-bold text-blue-800 mb-4 flex items-center gap-2"><span className="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center">3</span> Le Déclarant</h2>
                     <p className="text-xs text-gray-500 mb-4 italic">Les infos se copient automatiquement dans la colonne du parent correspondant.</p>
                     <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div className="col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Nom complet *</label><input type="text" name="declarant_nom" value={formData.declarant_nom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: ROGER KATAMBAYI" /></div>
+                      {/* 👇 MODIFICATION DÉCLARANT : KAYEMBE MUAMBA Henoc */}
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet *</label>
+                        <input type="text" name="declarant_nom" autoComplete="off" value={formData.declarant_nom} required onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: KAYEMBE MUAMBA Henoc" />
+                      </div>
                       <div className="col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Qualité</label><select name="declarant_qualite" value={formData.declarant_qualite} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none"><option value="Père">Père</option><option value="Mère">Mère</option><option value="Tuteur">Tuteur</option><option value="Autre">Autre</option></select></div>
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Né(e) à</label><input type="text" name="declarant_lieu_naissance" value={formData.declarant_lieu_naissance} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Lieu de naissance" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Né(e) à</label><input type="text" name="declarant_lieu_naissance" autoComplete="off" value={formData.declarant_lieu_naissance} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Lieu de naissance" /></div>
                       <div><label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance</label><input type="date" name="declarant_date_naissance" value={formData.declarant_date_naissance} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" /></div>
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Profession</label><input type="text" name="declarant_profession" value={formData.declarant_profession} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Ex: Enseignant" /></div>
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Résidant à</label><input type="text" name="declarant_residence" value={formData.declarant_residence} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Adresse actuelle" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Profession</label><input type="text" name="declarant_profession" autoComplete="off" value={formData.declarant_profession} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Ex: Enseignant" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Résidant à</label><input type="text" name="declarant_residence" autoComplete="off" value={formData.declarant_residence} onChange={handleChange} className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="Adresse actuelle" /></div>
                     </div>
                     <div className="mt-4 pt-4 border-t border-gray-200"><label className="block text-sm font-medium text-gray-700 mb-1">Certificat de Naissance</label><input type="file" accept="image/*,.pdf" onChange={(e) => setFile(e.target.files[0])} className="w-full px-4 py-1.5 border rounded-lg bg-white text-sm" /></div>
                   </div>
@@ -238,23 +241,31 @@ export default function NouveauDossier() {
                       <div>
                         <h3 className="font-semibold text-gray-700 mb-2 border-b pb-1">Père</h3>
                         <div className={`grid grid-cols-2 gap-3 ${isPereDisabled ? 'opacity-70' : ''}`}>
-                          <input type="text" name="pere_nom" value={formData.pere_nom} placeholder="Nom complet" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="pere_lieu_naissance" value={formData.pere_lieu_naissance} placeholder="Lieu de naissance" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <div className="col-span-2"><label className="block text-xs text-gray-500 mb-1">Date de naissance du père</label><input type="date" name="pere_date_naissance" value={formData.pere_date_naissance} onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} /></div>
-                          <input type="text" name="pere_profession" value={formData.pere_profession} placeholder="Profession" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="pere_nationalite" value={formData.pere_nationalite} placeholder="Nationalité" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="pere_residence" value={formData.pere_residence} placeholder="Résidence actuelle" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm col-span-2 ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          {/* 👇 MODIFICATION PÈRE : KABILA MUKENDI Joseph */}
+                          <div className="col-span-2">
+                             <label className="block text-xs font-medium text-gray-500 mb-1">Nom complet</label>
+                             <input type="text" name="pere_nom" autoComplete="off" value={formData.pere_nom} placeholder="Ex: KABILA MUKENDI Joseph" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          </div>
+                          <input type="text" name="pere_lieu_naissance" autoComplete="off" value={formData.pere_lieu_naissance} placeholder="Lieu de naissance" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="date" name="pere_date_naissance" value={formData.pere_date_naissance} onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} title="Date de naissance du père" />
+                          <input type="text" name="pere_profession" autoComplete="off" value={formData.pere_profession} placeholder="Profession" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="text" name="pere_nationalite" autoComplete="off" value={formData.pere_nationalite} placeholder="Nationalité" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="text" name="pere_residence" autoComplete="off" value={formData.pere_residence} placeholder="Résidence actuelle" onChange={handleChange} disabled={isPereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm col-span-2 ${isPereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
                         </div>
                       </div>
                       <div>
                         <h3 className="font-semibold text-gray-700 mb-2 border-b pb-1">Mère</h3>
                         <div className={`grid grid-cols-2 gap-3 ${isMereDisabled ? 'opacity-70' : ''}`}>
-                          <input type="text" name="mere_nom" value={formData.mere_nom} placeholder="Nom complet" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="mere_lieu_naissance" value={formData.mere_lieu_naissance} placeholder="Lieu de naissance" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <div className="col-span-2"><label className="block text-xs text-gray-500 mb-1">Date de naissance de la mère</label><input type="date" name="mere_date_naissance" value={formData.mere_date_naissance} onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} /></div>
-                          <input type="text" name="mere_profession" value={formData.mere_profession} placeholder="Profession" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="mere_nationalite" value={formData.mere_nationalite} placeholder="Nationalité" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
-                          <input type="text" name="mere_residence" value={formData.mere_residence} placeholder="Résidence actuelle" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm col-span-2 ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          {/* 👇 MODIFICATION MÈRE : KANKU NTUMBA Marie */}
+                          <div className="col-span-2">
+                             <label className="block text-xs font-medium text-gray-500 mb-1">Nom complet</label>
+                             <input type="text" name="mere_nom" autoComplete="off" value={formData.mere_nom} placeholder="Ex: KANKU NTUMBA Marie" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          </div>
+                          <input type="text" name="mere_lieu_naissance" autoComplete="off" value={formData.mere_lieu_naissance} placeholder="Lieu de naissance" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="date" name="mere_date_naissance" value={formData.mere_date_naissance} onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} title="Date de naissance de la mère" />
+                          <input type="text" name="mere_profession" autoComplete="off" value={formData.mere_profession} placeholder="Profession" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="text" name="mere_nationalite" autoComplete="off" value={formData.mere_nationalite} placeholder="Nationalité" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
+                          <input type="text" name="mere_residence" autoComplete="off" value={formData.mere_residence} placeholder="Résidence actuelle" onChange={handleChange} disabled={isMereDisabled} className={`w-full px-3 py-2 border rounded-lg text-sm col-span-2 ${isMereDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}`} />
                         </div>
                       </div>
                     </div>
@@ -263,8 +274,8 @@ export default function NouveauDossier() {
                   <div className="p-6 bg-blue-50/30 flex-1">
                     <h2 className="text-lg font-bold text-blue-800 mb-4 flex items-center gap-2"><span className="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center">4</span> Lecture de l'Acte</h2>
                     <div className="grid grid-cols-1 gap-4">
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Langue de lecture</label><input type="text" name="lecture_langue" value={formData.lecture_langue} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: Français, Tshiluba..." /></div>
-                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'interprète (si nécessaire)</label><input type="text" name="lecture_interprete" value={formData.lecture_interprete} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: Jean Dupont" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Langue de lecture</label><input type="text" name="lecture_langue" autoComplete="off" value={formData.lecture_langue} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: Français, Tshiluba..." /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'interprète (si nécessaire)</label><input type="text" name="lecture_interprete" autoComplete="off" value={formData.lecture_interprete} onChange={handleChange} className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ex: Jean Dupont" /></div>
                     </div>
                   </div>
                 </div>

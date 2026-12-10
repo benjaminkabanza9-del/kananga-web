@@ -54,10 +54,17 @@ export default function AgentDashboard() {
     fetchCommune()
   }, [navigate])
 
+  // 👇 CORRECTION : Ajout de la jointure `communes (...)` pour l'impression depuis la liste
   const fetchDossiers = async () => {
     if (!user?.commune_id) return
     setLoading(true)
-    let query = supabase.from('actes').select('*').eq('commune_id', user.commune_id).eq('statut', filtre).order('created_at', { ascending: false })
+    let query = supabase
+      .from('actes')
+      .select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`)
+      .eq('commune_id', user.commune_id)
+      .eq('statut', filtre)
+      .order('created_at', { ascending: false })
+      
     const { data, error } = await query
     if (!error) setDossiers(data || [])
     setLoading(false)
@@ -90,7 +97,6 @@ export default function AgentDashboard() {
           total: data.length, 
           attente: data.filter(d => d.statut === 'en_attente').length, 
           rejete: data.filter(d => d.statut === 'rejete').length, 
-          // ⚡ Un acte est considéré comme validé s'il est validé OU s'il a déjà été imprimé
           valide: data.filter(d => d.statut === 'valide' || d.statut === 'imprime').length, 
           imprime: data.filter(d => d.statut === 'imprime').length 
         })
@@ -101,6 +107,16 @@ export default function AgentDashboard() {
   }, [user, dateStats, periodeStats, vueActive])
 
   const handleLogout = async () => {
+    const storedUser = localStorage.getItem('kananga_user')
+    if (storedUser) {
+      const parsedUser = JSON.parse(storedUser)
+      await supabase.from('audit_logs').insert([{
+        user_id: parsedUser.id,
+        nom_complet: parsedUser.nom_complet,
+        action: 'Déconnexion',
+        details: `L'utilisateur s'est déconnecté.`
+      }])
+    }
     await supabase.auth.signOut()
     localStorage.removeItem('kananga_user')
     navigate('/login')
@@ -111,7 +127,13 @@ export default function AgentDashboard() {
     setError(null); setRecherche(null)
     if (!searchTerm) return
     setLoading(true)
-    const { data, error } = await supabase.from('actes').select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`).eq('numero_suivi', searchTerm.toUpperCase()).eq('commune_id', user.commune_id).single()
+    const { data, error } = await supabase
+      .from('actes')
+      .select(`*, communes ( nom, district, chefferie, bureau_principal, bureau_secondaire, profiles ( nom_complet, role ) )`)
+      .eq('numero_suivi', searchTerm.toUpperCase())
+      .eq('commune_id', user.commune_id)
+      .single()
+      
     if (error || !data) setError("Aucun dossier trouvé avec ce numéro de suivi.")
     else { setRecherche(data) }
     setLoading(false)
@@ -282,7 +304,7 @@ export default function AgentDashboard() {
           </div>
         )}
 
-        {/* VUE RECHERCHE (AVEC RÉSULTATS INTÉGRÉS EN BAS) */}
+        {/* VUE RECHERCHE */}
         {vueActive === 'recherche' && (
           <div className="mt-4 animate-fade-in space-y-6">
             <button onClick={retourVersMenu} className="text-blue-600 font-semibold mb-2 flex items-center gap-1 hover:underline">&larr; Retour en arrière</button>
@@ -296,7 +318,6 @@ export default function AgentDashboard() {
               {error && <div className="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>}
             </div>
 
-            {/* AFFICHAGE DES RÉSULTATS DE LA RECHERCHE */}
             {recherche && (
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-w-2xl mx-auto animate-fade-in">
                 <div className="bg-gray-50 p-6 border-b flex justify-between items-center">
@@ -335,7 +356,6 @@ export default function AgentDashboard() {
                 </div>
 
                 <div className="bg-gray-50 p-4 border-t flex justify-end gap-3">
-                  {/* ACTIONS DYNAMIQUES SELON LE STATUT */}
                   {recherche.statut === 'valide' && (
                     <button onClick={() => setShowPrint(true)} className="px-6 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition shadow-sm flex items-center gap-2">
                       🖨️ Imprimer l'acte
@@ -353,7 +373,7 @@ export default function AgentDashboard() {
           </div>
         )}
 
-        {/* VUE DÉTAILS (POUR VOIR LES INFOS COMPLÈTES SANS IMPRIMER) */}
+        {/* VUE DÉTAILS */}
         {vueActive === 'details' && recherche && (
           <div className="mt-4 animate-fade-in">
             <button onClick={() => { setVueActive('recherche'); setRecherche(null); }} className="text-blue-600 font-semibold mb-6 flex items-center gap-1 hover:underline">&larr; Retour à la recherche</button>

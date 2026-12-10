@@ -120,9 +120,10 @@ export default function ActePrint({ acte, onClose }) {
                 <h2 className="font-bold text-[13px] uppercase mb-1">République Démocratique du Congo</h2>
                 <Ligne label="Province de" value="KASAÏ CENTRAL" />
                 <Ligne label="Ville de" value="KANANGA" />
-                <Ligne label="District de" value={acte?.communes?.district?.toUpperCase() || "KANANGA"} />
+                {/* 👇 MODIFICATION ICI : Suppression des || "KANANGA" */}
+                <Ligne label="District de" value={acte?.communes?.district?.toUpperCase() || ""} />
                 <Ligne label="Territoire / Commune de" value={acte?.communes?.nom?.toUpperCase() || ""} />
-                <Ligne label="Chefferie / secteur ou Cité de" value={acte?.communes?.chefferie?.toUpperCase() || "KANANGA"} />
+                <Ligne label="Chefferie / secteur ou Cité de" value={acte?.communes?.chefferie?.toUpperCase() || ""} />
                 <Ligne label="Bureau Principal de l'État civil de" value={acte?.communes?.bureau_principal?.toUpperCase() || ""} />
                 <Ligne label="Bureau secondaire de l'État civil de" value={acte?.communes?.bureau_secondaire?.toUpperCase() || ""} />
               </div>

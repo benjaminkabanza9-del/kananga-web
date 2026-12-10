@@ -14,7 +14,6 @@ export default function Login() {
     e.preventDefault()
     setError(null)
 
-    // Vérification de sécurité : minimum 6 caractères
     if (password.length < 6) {
       setError("Le mot de passe doit contenir au moins 6 caractères.")
       return
@@ -40,6 +39,14 @@ export default function Login() {
         nom_complet: 'Super Admin',
       }
       localStorage.setItem('kananga_user', JSON.stringify(session))
+      
+      await supabase.from('audit_logs').insert([{
+        user_id: session.id,
+        nom_complet: session.nom_complet,
+        action: 'Connexion',
+        details: `Le Super Admin s'est connecté.`
+      }])
+
       setLoading(false)
       navigate('/dashboard')
       return
@@ -63,22 +70,27 @@ export default function Login() {
       return
     }
 
-    // Succès → on stocke le profil
     localStorage.setItem('kananga_user', JSON.stringify(data.user))
 
-    // 👇 REDIRECTION INTELLIGENTE SELON LE RÔLE
+    await supabase.from('audit_logs').insert([{
+      user_id: data.user.id,
+      nom_complet: data.user.nom_complet,
+      action: 'Connexion',
+      details: `L'utilisateur s'est connecté avec le rôle ${data.user.role}`
+    }])
+
     switch (data.user.role) {
       case 'bourgmestre':
         navigate('/bourgmestre')
         break
       case 'mairie':
+      case 'maire':
         navigate('/mairie')
         break
       case 'agent':
         navigate('/agent')
         break
       default:
-        // Au cas où, on renvoie vers le dashboard (ou une page d'erreur)
         navigate('/dashboard')
     }
   }
@@ -89,7 +101,9 @@ export default function Login() {
         
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-gray-800">Connexion</h2>
-          <p className="text-gray-500 text-sm mt-1">Espace réservé aux Bourgmestres et Agents</p>
+          {/* 👇 TEXTE MODIFIÉ ICI */}
+          <p className="text-gray-500 text-sm mt-2 font-medium">Plateforme d'État Civil de Kananga</p>
+          <p className="text-gray-400 text-xs mt-1">Accédez à votre espace de travail sécurisé</p>
         </div>
 
         {error && <div className="bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-sm text-center">{error}</div>}
@@ -98,7 +112,11 @@ export default function Login() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Adresse Email</label>
             <input 
-              type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+              type="email" 
+              value={email} 
+              onChange={(e) => setEmail(e.target.value)} 
+              required
+              placeholder="Ex: agent@kananga.cd"
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
@@ -113,6 +131,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)} 
                 required
                 minLength={6}
+                placeholder="••••••••"
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none pr-10"
               />
               <button
@@ -137,17 +156,14 @@ export default function Login() {
             </p>
           </div>
 
-          <button type="submit" disabled={loading} className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:bg-blue-400 mt-2">
-            {loading ? 'Connexion...' : 'Se connecter'}
+          <button type="submit" disabled={loading} className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:bg-blue-400 mt-2 shadow-sm">
+            {loading ? 'Connexion en cours...' : 'Se connecter'}
           </button>
         </form>
 
-        <div className="mt-6 text-center space-y-2">
-          <Link to="/register" className="block text-sm text-blue-600 hover:underline">
+        <div className="mt-8 text-center">
+          <Link to="/register" className="text-sm font-medium text-blue-600 hover:underline">
             Créer un nouveau compte
-          </Link>
-          <Link to="/" className="block text-sm text-gray-500 hover:underline">
-            &larr; Retour à l'accueil
           </Link>
         </div>
 
